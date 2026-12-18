@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BTO 3D Layout Planner</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='14' height='14' rx='2' fill='%232f6f6a'/%3E%3Cpath d='M1 8h7V1M8 8v7' stroke='%23fff' stroke-width='1.5' fill='none'/%3E%3C/svg%3E">
+<meta name="description" content="Interactive 3D layout planner for a 4-room HDB BTO flat.">
+</head>
+<body>
+<div id="app">
+<header>
+ <h1>4-room BTO planner<small>~89 sqm incl. A/C ledge</small></h1>
+ <div class="grp"><button class="btn" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶ Undo</button><button class="btn" id="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷ Redo</button></div>
+ <div class="grp"><label>View</label><span id="presets"></span></div>
+ <div class="grp"><label>Walls</label>
+  <button class="btn" data-walls="full">Full</button><button class="btn" data-walls="half">Cutaway</button><button class="btn" data-walls="none">Floor only</button></div>
+ <div class="grp"><label>Show</label><button class="btn" id="tLabels">Room labels</button><button class="btn" id="tDoors" title="Door swing arcs (directions are estimates — check your plan)">Door swings</button><button class="btn" id="tClear" title="Recommended free space in front of / around furniture (always shown for the selected item)">Clearances</button></div>
+ <div class="grp"><label>Tools</label><button class="btn" id="tMeasure" title="Click two points on the floor to measure (Shift = straight line, Esc = stop)">Measure</button><button class="btn" id="tSnap">Snap 50 mm</button><button class="btn" id="tBlock" title="Stop furniture from overlapping other furniture">No overlaps</button><button class="btn" id="tMirror" title="Flip the plan left-right if your unit is the mirror image">Mirror plan</button></div>
+ <div class="grp"><label>Export</label><button class="btn" id="photo" title="Save the current view as a high-resolution PNG">Photo</button><button class="btn" id="model" title="Download the flat as a 3D model (.glb) for Blender, SketchUp and other 3D apps">3D model</button></div>
+</header>
+<main>
+ <aside id="left">
+  <h2>Add furniture</h2>
+  <div class="row"><label>Place in</label><select id="spawnRoom"></select></div>
+  <div class="tabs" id="catTabs"></div>
+  <div class="items" id="itemList"></div>
+  <p class="muted">Generic blocks sized like typical Singapore furniture. Click to add, then drag it in the 3D view. Furniture stops at walls but can slide through door openings.</p>
+ </aside>
+ <section id="viewport">
+  <div id="labels"></div>
+  <div id="selbar" hidden role="toolbar" aria-label="Selected item">
+   <span id="selName"></span>
+   <button class="btn" data-act="ccw" title="Rotate 90° anticlockwise" aria-label="Rotate anticlockwise">⟲</button>
+   <button class="btn" data-act="cw" title="Rotate 90° clockwise" aria-label="Rotate clockwise">⟳</button>
+   <button class="btn" data-act="dup" title="Duplicate">Duplicate</button>
+   <button class="btn danger" data-act="del" title="Delete">Delete</button>
+   <button class="btn" data-act="done" title="Deselect" aria-label="Deselect">✕</button>
+  </div>
+  <div id="hint"><span>Drag furniture to move · drag empty space to orbit · right-drag to pan · scroll to zoom · R rotate · Del remove</span></div>
+  <div id="toast"></div>
+ </section>
+ <aside id="right">
+  <h2>Interior style</h2>
+  <div class="styles" id="styles"></div>
+  <p id="styNote"></p>
+  <div class="row"><label>Wall colour</label><input type="color" id="wallPick" aria-label="Wall colour"><button class="btn" id="wallReset">Style default</button></div>
+  <h2>Selected item</h2>
+  <div id="insEmpty" class="muted">Click a piece of furniture to move, rotate or resize it.</div>
+  <div id="insBody" hidden>
+   <div><b id="insName"></b></div>
+   <div class="row"><label>Width mm</label><input type="number" id="inW" step="50" min="100"><label style="width:auto">Depth</label><input type="number" id="inD" step="50" min="100"></div>
+   <div class="row"><label>Height mm</label><input type="number" id="inH" step="50" min="10"></div>
+   <div class="row"><label>X mm</label><input type="number" id="inX" step="50"><label style="width:auto">Y</label><input type="number" id="inY" step="50"></div>
+   <div class="row"><label>Rotation °</label><input type="number" id="inR" step="15"></div>
+   <div class="fit"><button class="btn" id="rotL">⟲ 90°</button><button class="btn" id="rotR">⟳ 90°</button><button class="btn" id="dup">Duplicate</button><button class="btn danger" id="del">Delete</button></div>
+   <div class="status" id="insStatus"></div>
+  </div>
+  <h2>Layouts</h2>
+  <div class="row"><select id="slot"><option value="A">Slot A</option><option value="B">Slot B</option><option value="C">Slot C</option></select>
+   <button class="btn" id="save">Save</button><button class="btn" id="load">Load</button></div>
+  <div class="row"><button class="btn" id="reset">Reset to starter layout</button><button class="btn danger" id="clear">Clear all</button></div>
+  <div class="row wrap"><button class="btn" id="exportJson" title="Download this layout as a .json file">Save file</button><button class="btn" id="importJson" title="Open a layout .json file">Open file</button><button class="btn" id="shareLink" title="Copy a link that opens this exact layout">Copy share link</button><button class="btn" id="shopList" title="Everything in the layout, grouped by room, with sizes">Shopping list</button>
+   <input type="file" id="importFile" accept=".json,application/json" hidden></div>
+  <p class="muted">Saved layouts stay in this browser only. Plan taken from HDB's 4-room typical floor plan; sizes are approximate, so confirm against your unit's official plan before ordering furniture.</p>
+ </aside>
+</main>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
